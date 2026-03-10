@@ -1,13 +1,17 @@
-import { useState } from 'react'
-const Person = ({ person }) => {
+import { useState, useEffect } from 'react'
+import personService from './services/persons.js'
+import Notification from './components/Notification.jsx'
+
+const Person = ({ person, handleDelete }) => {
   return (
-    <div>{person.name} {person.number}</div>
+    <div>{person.name} {person.number}<button onClick={() => handleDelete(person.id)}>delete</button>
+    </div>
   )
 }
 
-const Persons = ({ persons }) => {
+const Persons = ({ persons, handleDelete }) => {
   return (
-    <div>{persons.map(person => <Person key={person.name} person={person} />)}</div>
+    <div>{persons.map(person => <Person key={person.name} person={person} handleDelete={handleDelete} />)}</div>
   )
 }
 
@@ -26,12 +30,20 @@ const NewPerson = ({ addPerson, newName, handleNameChange, newNumber, handleNumb
     </form>
   )
 }
+
+
+
+
 const App = () => {
-  const [persons, setPersons] = useState([
-    { name: 'Arto Hellas', number: '040-1231244' }
-  ]) 
+  const [persons, setPersons] = useState([])
   const [newName, setNewName] = useState('')
-  const [newNumber, setNewNumber] = useState('')
+  const [newNumber, setNewNumber] = useState('') 
+  const [notification, setNotification] = useState(null)
+  useEffect(() => {
+    personService
+      .getAll()
+      .then(response => {setPersons(response.data)})
+  }, [])
   const addPerson = (event) => {
     event.preventDefault()
     const nameExists = persons.some(person => person.name == newName)
@@ -43,17 +55,38 @@ const App = () => {
       name: newName,
       number: newNumber
     }
-    setPersons(persons.concat(personObject))
-    setNewName('')
-    setNewNumber('')
+    personService
+      .create(personObject)
+      .then(response => {
+        setPersons(persons.concat(response.data))
+        setNewName('')
+        setNewNumber('')
+      })
+
+      setNotification(`Added ${newName}`)
+      setTimeout(() => {setNotification(null)}, 1000)
+  }
+  const handleDelete = id => {
+    if (!window.confirm(`Delete ${persons.find(person => person.id == id).name} ${persons.find(person => person.id == id).number}?`)) {
+      return
+    }
+    personService
+      .deletePerson(id)
+      .then(response => {
+        setPersons(persons.filter(person => person.id !== id))
+      })
+
+      setNotification(`Deleted ${persons.find(person => person.id == id).name}`)
+      setTimeout(() => {setNotification(null)}, 1000)
   }
   
   const handleNameChange = (event) => {setNewName(event.target.value)}
   const handleNumberChange = (event) => {setNewNumber(event.target.value)}
-
+  
   
   return (
 <div>
+      <Notification message={notification} />
       <h2>Phonebook</h2>
 
       <h3>Add a new</h3>
@@ -68,11 +101,9 @@ const App = () => {
 
       <h3>Numbers</h3>
 
-      <Persons persons={persons} />
+      <Persons persons={persons} handleDelete={handleDelete} />
     </div>
   )
-  
-
 }
 
 export default App
